@@ -1,5 +1,6 @@
 package io.github.docfaizal.restoredoctor.engines
 
+import android.content.Context
 import io.github.docfaizal.restoredoctor.core.RootBridge
 import io.github.docfaizal.restoredoctor.core.StorageScope
 import kotlinx.coroutines.Dispatchers
@@ -219,6 +220,114 @@ object PowerToolsEngine {
             }
             "Post-ROM ART optimization (bg-dexopt-job) completed.\n${res.outText.take(240)}"
         }
+    }
+
+    /**
+     * Read-only facts about the root environment. Nothing here changes the phone:
+     * it only runs ls / stat / id / getenforce style queries and one 28-second timeout probe.
+     */
+    @Suppress("DEPRECATION")
+    suspend fun rootDiagnostics(context: Context): PowerToolResult = withContext(Dispatchers.IO) {
+        val items = ArrayList<HealthIssue>()
+        fun fact(title: String, detail: String) {
+            items += HealthIssue(title, detail.trim(), "")
+        }
+
+        val managers = listOf(
+            "me.weishu.kernelsu.next" to "KernelSU-Next",
+            "me.weishu.kernelsu" to "KernelSU",
+            "me.weishu.sukisu.ultra" to "SukiSU Ultra",
+            "me.bmax.apatch" to "APatch",
+            "com.topjohnwu.magisk" to "Magisk",
+        )
+        val installed = managers.mapNotNull { (pkg, name) ->
+            runCatching { context.packageManager.getPackageInfo(pkg, 0).versionName }
+                .getOrNull()
+                ?.let { version -> "$name $version ($pkg)" }
+        }
+        fact("Root manager app", installed.joinToString("\n").ifBlank { "none of the known managers is installed" })
+
+        val granted = RootBridge.isRootGranted()
+        if (!granted) {
+            fact("Root shell", "not granted to RestoreDoctor")
+            return@withContext PowerToolResult(
+                title = "Root diagnostics",
+                summary = "RestoreDoctor has no root shell, so only the manager app could be checked.",
+                items = items,
+            )
+        }
+
+        fact("Root shell", RootBridge.exec("id").outText)
+        fact(
+            "Mount view",
+            RootBridge.exec(
+                """
+                a=$(readlink /proc/1/ns/mnt 2>/dev/null)
+                b=$(readlink /proc/self/ns/mnt 2>/dev/null)
+                if [ "${'$'}a" = "${'$'}b" ]; then echo "global (mount master)"; else echo "app namespace"; fi
+                echo "init=${'$'}a"
+                echo "shell=${'$'}b"
+                """.trimIndent()
+            ).outText,
+        )
+        fact("SELinux", RootBridge.exec("getenforce").outText)
+        fact(
+            "Tools on this ROM",
+            RootBridge.exec(
+                """
+                for t in chown chmod restorecon touch stat find du content pm; do
+                  printf '%s=' "${'$'}t"
+                  command -v "${'$'}t" || echo MISSING
+                done
+                """.trimIndent()
+            ).outText,
+        )
+        fact("KernelSU files", RootBridge.exec("ls -1 /data/adb 2>/dev/null | head -12; echo \"KSU=${'$'}KSU\"").outText.ifBlank { "none visible" })
+        fact("User media dirs", RootBridge.exec("ls -1 /data/media 2>/dev/null").outText)
+        fact(
+            "Media provider package",
+            RootBridge.exec("pm path com.google.android.providers.media.module 2>/dev/null || pm path com.android.providers.media.module 2>/dev/null").outText,
+        )
+        fact(
+            "App data folders visible",
+            RootBridge.exec("ls -1 /data/media/0/Android/data 2>/dev/null | wc -l").outText + " folders in /data/media/0/Android/data",
+        )
+
+        // Ground truth for the ownership repair: what healthy storage looks like on this ROM.
+        fact(
+            "Shared storage reference (uid:gid mode label)",
+            RootBridge.exec(
+                """
+                for d in /data/media/0 /data/media/0/DCIM /data/media/0/Pictures /data/media/0/Download /data/media/0/Android/data /data/media/0/Android/obb /data/media/0/Android/media; do
+                  stat -c '%u:%g %a %C %n' "${'$'}d" 2>&1
+                done
+                """.trimIndent()
+            ).outText,
+        )
+        for (base in listOf("data", "obb", "media")) {
+            fact(
+                "Android/$base samples (uid:gid mode label)",
+                RootBridge.exec(
+                    "ls -1 /data/media/0/Android/$base 2>/dev/null | head -4 | while read -r p; do " +
+                        "stat -c '%u:%g %a %C %n' \"/data/media/0/Android/$base/\$p\"; done",
+                ).outText.ifBlank { "no folders visible" },
+            )
+        }
+
+        // Shows what happens to a command that outruns the short shell's time limit.
+        val probe = RootBridge.exec("sleep 28; echo finished")
+        fact(
+            "Short-command time limit",
+            "a 28 s command on the ${RootBridge.SHORT_TIMEOUT_SEC} s shell returned exit ${probe.exitCode}, " +
+                "output \"${probe.outText}\". " +
+                if (probe.exitCode == 0) "It was not cut off." else "It was cut off, as designed; long jobs use the separate 15-minute shell.",
+        )
+
+        PowerToolResult(
+            title = "Root diagnostics",
+            summary = "Root is granted to RestoreDoctor. Facts below are read from the phone.",
+            items = items,
+        )
     }
 
     suspend fun inspectMediaProviderStats(): PowerToolResult = withContext(Dispatchers.IO) {

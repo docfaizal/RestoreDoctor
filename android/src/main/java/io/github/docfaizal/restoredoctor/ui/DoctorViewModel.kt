@@ -66,6 +66,7 @@ data class FolderCheck(
 
 /** Root Tools whose result is shown on the card they were started from. */
 enum class Tool(val title: String) {
+    ROOT_DIAG("Root diagnostics"),
     PATH_INSPECT("Folder inspection"),
     INTEGRITY("Media Integrity & Mismatch"),
     DUPLICATES("Duplicate Media Finder"),
@@ -545,6 +546,12 @@ class DoctorViewModel(application: Application) : AndroidViewModel(application) 
             val result = block()
             toolResults = toolResults + (tool to result)
             null
+        }
+    }
+
+    fun runRootDiagnostics() {
+        runTool(Area.ROOT, Tool.ROOT_DIAG, "Reading root diagnostics (takes about 30 s)", needsRoot = false) {
+            PowerToolsEngine.rootDiagnostics(context)
         }
     }
 

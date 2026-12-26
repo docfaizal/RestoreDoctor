@@ -42,6 +42,19 @@ fun RootToolsScreen(state: DoctorViewModel) {
         item {
             ToolCard(
                 state = state,
+                area = Area.ROOT,
+                tool = Tool.ROOT_DIAG,
+                title = "Root diagnostics",
+                help = "Read-only check of the root manager, shell, mount view, SELinux and the tools available on this phone. Takes about 30 seconds.",
+                needsRoot = false,
+                action = state::runRootDiagnostics,
+                actionLabel = "Check root setup",
+                copier = copier,
+            )
+        }
+        item {
+            ToolCard(
+                state = state,
                 area = Area.INTEGRITY,
                 tool = Tool.INTEGRITY,
                 title = "Media integrity",

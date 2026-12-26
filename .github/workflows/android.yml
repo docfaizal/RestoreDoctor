@@ -118,12 +118,10 @@ jobs:
           else
             variant=Debug
           fi
-          extra_args=(--write-locks)
           chmod +x ./gradlew
           log="$RUNNER_TEMP/gradle-attempt.log"
           for attempt in 1 2; do
             if ./gradlew --build-cache --no-configuration-cache --console=plain --profile \
-              "${extra_args[@]}" \
               "assemble$variant" "test${variant}UnitTest" "lint$variant" 2>&1 | tee "$log"; then
               exit 0
             fi
@@ -173,7 +171,6 @@ jobs:
           path: |
             android/build/test-results/
             android/build/reports/
-            android/gradle.lockfile
           if-no-files-found: warn
           retention-days: 7
 

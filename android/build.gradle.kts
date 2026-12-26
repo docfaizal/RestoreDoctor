@@ -65,5 +65,5 @@ dependencies {
 
 dependencyLocking {
     lockAllConfigurations()
-    lockMode.set(org.gradle.api.artifacts.dsl.LockMode.LENIENT)
+    lockMode.set(org.gradle.api.artifacts.dsl.LockMode.STRICT)
 }

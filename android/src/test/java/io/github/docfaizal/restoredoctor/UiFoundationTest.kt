@@ -101,8 +101,8 @@ class OpLogTest {
 
     @Test
     fun collapsesScriptsToOneLineAndCapsLength() {
-        val script = "if [ -d /data/media/0/Android/data ]; then\n  stat -c '%n|%u|%g|%a' \"$d\"\nfi"
-        assertEquals("if [ -d /data/media/0/Android/data ]; then stat -c '%n|%u|%g|%a' \"$d\" fi", OpLog.oneLine(script))
+        val script = "if [ -d /data/media/0/Android/data ]; then\n  stat -c '%n|%u|%g|%a' \"\$d\"\nfi"
+        assertEquals("if [ -d /data/media/0/Android/data ]; then stat -c '%n|%u|%g|%a' \"\$d\" fi", OpLog.oneLine(script))
         assertEquals(301, OpLog.oneLine("x".repeat(1000)).length)
         assertTrue(OpLog.oneLine("x".repeat(1000)).endsWith("…"))
     }

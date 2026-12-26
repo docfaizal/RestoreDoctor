@@ -112,9 +112,9 @@ object PhotoPickerEngine {
 
     private fun countDirectMedia(dir: Path): Int = runCatching {
         Files.list(dir).use { stream ->
-            stream.limit(5_000).count { p ->
+            stream.limit(5_000).filter { p ->
                 Files.isRegularFile(p, NOFOLLOW_LINKS) && StorageScope.isMediaExtension(p.fileName.toString())
-            }.toInt()
+            }.count().toInt()
         }
     }.getOrDefault(0)
 

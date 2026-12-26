@@ -57,18 +57,19 @@ object StorageScope {
     }
 
     fun isAndroidRestricted(path: Path): Boolean {
-        val normalized = path.normalize()
-        val rel = when {
-            normalized.startsWith(sharedRoot) -> sharedRoot.relativize(normalized)
-            normalized.startsWith("/data/media/0") -> Path.of("/data/media/0").relativize(normalized)
-            else -> return false
+        val raw = path.normalize().toString().replace('\\', '/')
+        val relative = when {
+            raw.startsWith("/data/media/") -> raw.removePrefix("/data/media/").substringAfter('/', "")
+            raw.startsWith("/storage/emulated/") -> raw.removePrefix("/storage/emulated/").substringAfter('/', "")
+            else -> runCatching {
+                val root = sharedRoot
+                if (path.normalize().startsWith(root)) root.relativize(path.normalize()).toString().replace('\\', '/') else ""
+            }.getOrDefault("")
         }
-        val parts = rel.iterator()
-        if (!parts.hasNext()) return false
-        val first = parts.next().toString()
-        if (!first.equals("Android", ignoreCase = true) || !parts.hasNext()) return false
-        val second = parts.next().toString()
-        return second.equals("data", ignoreCase = true) || second.equals("obb", ignoreCase = true)
+        val parts = relative.split('/').filter { it.isNotEmpty() }
+        if (parts.size < 2) return false
+        return parts[0].equals("Android", ignoreCase = true) &&
+            (parts[1].equals("data", ignoreCase = true) || parts[1].equals("obb", ignoreCase = true))
     }
 
     fun isForbiddenSystemPath(rawPath: String): Boolean {

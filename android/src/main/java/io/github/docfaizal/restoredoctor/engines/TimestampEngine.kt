@@ -36,7 +36,7 @@ data class TimestampCandidate(
 
 object TimestampParser {
     private val exifFmt = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
-    private val compactDateTime = Regex("""(?:^|\D)(20[0-2]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[_-]([01]\d|2[0-3])([0-5]\d)([0-5]\d)(?:\D|$)""")
+    private val compactDateTime = Regex("""(?:^|\D)(20[0-2]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[_-]([01]\d|2[0-3])([0-5]\d)([0-5]\d)(?:\d{1,3})?(?:\D|$)""")
     private val dashedDateTime = Regex("""(?:^|\D)(20[0-2]\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[_ -]([01]\d|2[0-3])[.:-]([0-5]\d)[.:-]([0-5]\d)(?:\D|$)""")
     private val whatsappDate = Regex("""(?:IMG|VID)-(20[0-2]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-WA\d+""", RegexOption.IGNORE_CASE)
     private val mp4Fmt = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSSX")

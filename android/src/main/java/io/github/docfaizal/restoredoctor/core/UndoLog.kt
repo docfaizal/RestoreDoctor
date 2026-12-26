@@ -7,6 +7,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.attribute.FileTime
 import java.time.Instant
 
@@ -100,8 +101,8 @@ class UndoLog(context: Context) {
 
         when (e.kind) {
             UndoKind.RENAME -> {
-                val from = Path.of(e.newValue)
-                val to = Path.of(e.previousValue)
+                val from = Paths.get(e.newValue)
+                val to = Paths.get(e.previousValue)
                 if (e.usedRoot && RootBridge.isRootGranted()) {
                     val res = RootBridge.exec("mv -n -- ${RootBridge.quote(from.toString())} ${RootBridge.quote(to.toString())}")
                     check(res.isSuccess) { "Root mv failed: ${res.errText}" }
@@ -118,7 +119,7 @@ class UndoLog(context: Context) {
                     val res = RootBridge.exec("touch -d @${prevEpoch} -- ${RootBridge.quote(e.targetPath)}")
                     check(res.isSuccess) { "Root touch failed: ${res.errText}" }
                 } else {
-                    Files.setLastModifiedTime(Path.of(e.targetPath), FileTime.from(Instant.ofEpochSecond(prevEpoch)))
+                    Files.setLastModifiedTime(Paths.get(e.targetPath), FileTime.from(Instant.ofEpochSecond(prevEpoch)))
                 }
             }
 

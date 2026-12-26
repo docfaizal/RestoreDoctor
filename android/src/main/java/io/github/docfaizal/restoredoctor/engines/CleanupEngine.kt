@@ -13,6 +13,7 @@ import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
@@ -198,7 +199,7 @@ object CleanupEngine {
         for (item in items) {
             val ok = runCatching {
                 require(!StorageScope.isForbiddenSystemPath(item.path)) { "Refusing system path." }
-                val src = Path.of(item.path)
+                val src = Paths.get(item.path)
                 val target = src.resolveSibling(".${src.fileName}.rd-quarantined")
                 if (item.requiresRoot) {
                     check(RootBridge.isRootGranted()) { "Root required." }

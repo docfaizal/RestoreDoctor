@@ -1,118 +1,163 @@
 package io.github.docfaizal.restoredoctor.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun RootToolsScreen(state: DoctorState) {
+fun RootToolsScreen(state: DoctorViewModel) {
+    val copier = rememberCopier { state.showToast("Copied") }
+    val rooted = state.rootStatus.available
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Spacer(Modifier.height(4.dp)) }
-
-        if (state.isBusy) {
+        item { BusyRow(state.task, onCancel = state::cancelTask) }
+        if (!rooted) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(state.busyLabel, style = MaterialTheme.typography.bodySmall)
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                RdCard {
+                    CardHeader(ChipKind.ROOT_OFF, "NO ROOT", "Root tools are locked")
+                    HelpText(
+                        "Allow RestoreDoctor in your root manager (for example KernelSU Next), then go to the " +
+                            "Repair tab and tap Retry root. \"Media integrity\" and \"Duplicate media\" work without root.",
+                    )
                 }
             }
         }
-
         item {
-            ModuleCard(
-                title = "Media Integrity & Mismatch",
-                subtitle = "Detect zero-byte restored files and wrong extensions (e.g. WebP/HEIC saved as .jpg) inside ${state.selectedFolder}.",
-            ) {
-                FilledTonalButton(onClick = { state.runCorruptCheck() }, enabled = !state.isBusy) {
-                    Text("Scan Integrity")
-                }
-            }
+            ToolCard(
+                state = state,
+                area = Area.INTEGRITY,
+                tool = Tool.INTEGRITY,
+                title = "Media integrity",
+                help = "Finds empty (truncated) files and files whose extension does not match their real content, such as a WebP saved as .jpg.",
+                needsRoot = false,
+                action = state::runCorruptCheck,
+                actionLabel = "Scan integrity",
+                copier = copier,
+            )
         }
-
         item {
-            ModuleCard(
-                title = "Duplicate Media Finder",
-                subtitle = "Fast size + head/tail SHA-256 check to spot duplicate photos/videos after overlapping restores.",
-            ) {
-                FilledTonalButton(onClick = { state.runDuplicateFinder() }, enabled = !state.isBusy) {
-                    Text("Find Duplicates")
-                }
-            }
+            ToolCard(
+                state = state,
+                area = Area.DUPLICATES,
+                tool = Tool.DUPLICATES,
+                title = "Duplicate media",
+                help = "Finds photos and videos that exist more than once after overlapping restores. Nothing is deleted.",
+                needsRoot = false,
+                action = state::runDuplicateFinder,
+                actionLabel = "Find duplicates",
+                copier = copier,
+            )
         }
-
         item {
-            ModuleCard(
-                title = "Multi-User / Dual Apps Storage",
-                subtitle = "Inspect /data/media/0, Dual Apps (999), and secondary profiles (root).",
-            ) {
-                OutlinedButton(onClick = { state.runMultiUserCheck() }, enabled = !state.isBusy && state.rootStatus.available) {
-                    Text(if (state.rootStatus.available) "Inspect Users" else "Root Required")
-                }
-            }
+            ToolCard(
+                state = state,
+                area = Area.USERS,
+                tool = Tool.USERS,
+                title = "User profiles",
+                help = "Shows the storage of each user profile, including Dual Apps (XSpace).",
+                needsRoot = true,
+                action = state::runMultiUserCheck,
+                actionLabel = "Read profiles",
+                copier = copier,
+            )
         }
-
         item {
-            ModuleCard(
-                title = "MediaProvider DB Inspector",
-                subtitle = "Check MediaProvider package version and database disk size (root).",
-            ) {
-                OutlinedButton(onClick = { state.runMediaProviderInspector() }, enabled = !state.isBusy && state.rootStatus.available) {
-                    Text(if (state.rootStatus.available) "Inspect DB" else "Root Required")
-                }
-            }
+            ToolCard(
+                state = state,
+                area = Area.MEDIA_DB,
+                tool = Tool.MEDIA_DB,
+                title = "Gallery index details",
+                help = "Shows the version and size of Android's media database.",
+                needsRoot = true,
+                action = state::runMediaProviderInspector,
+                actionLabel = "Inspect index",
+                copier = copier,
+            )
         }
-
         item {
-            ModuleCard(
-                title = "Post-ROM ART Optimization",
-                subtitle = "Runs Android's built-in bg-dexopt-job to smooth app launch after a ROM flash or bulk restore (root).",
-            ) {
-                FilledTonalButton(onClick = { state.promptBackgroundDexopt() }, enabled = !state.isBusy && state.rootStatus.available) {
-                    Text(if (state.rootStatus.available) "Run bg-dexopt-job" else "Root Required")
-                }
-            }
+            ToolCard(
+                state = state,
+                area = Area.DEXOPT,
+                tool = null,
+                title = "App optimization",
+                help = "Runs Android's built-in optimization so apps launch smoothly after a restore. Takes a few minutes.",
+                needsRoot = true,
+                action = state::promptBackgroundDexopt,
+                actionLabel = "Run optimization",
+                copier = copier,
+            )
         }
+    }
+}
 
-        state.toolResult?.let { result ->
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(result.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(result.summary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            items(result.items) { issue ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    Text(issue.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(issue.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    HorizontalDivider(Modifier.padding(top = 8.dp))
-                }
-            }
+/** One root tool: status chip, explanation, its button, and its own result and messages. */
+@Composable
+private fun ToolCard(
+    state: DoctorViewModel,
+    area: Area,
+    tool: Tool?,
+    title: String,
+    help: String,
+    needsRoot: Boolean,
+    action: () -> Unit,
+    actionLabel: String,
+    copier: (String) -> Unit,
+) {
+    val notice = state.notices[area]
+    val result = tool?.let { state.toolResults[it] }
+    val chip = if (result != null) {
+        ChipKind.OK to "DONE"
+    } else {
+        cardChip(
+            running = state.taskArea == area,
+            notice = notice,
+            scanned = false,
+            issues = 0,
+        )
+    }
+    val usable = !needsRoot || state.rootStatus.available
+    RdCard(accent = noticeAccent(notice)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            StatusChip(chip.first, chip.second)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = RdPalette.TextPrimary,
+            )
         }
-
-        item { Spacer(Modifier.height(16.dp)) }
+        if (needsRoot) {
+            StatusChip(
+                kind = if (usable) ChipKind.ROOT else ChipKind.ROOT_OFF,
+                text = if (usable) "ROOT" else "NEEDS ROOT",
+            )
+        }
+        HelpText(help)
+        if (usable || !needsRoot) {
+            Button(onClick = action) { Text(actionLabel) }
+        } else {
+            // Still clickable: the tap explains on this card exactly what is missing.
+            OutlinedButton(onClick = action) { Text(actionLabel) }
+        }
+        result?.let { ToolResultBlock(it) }
+        notice?.let { InlineNotice(it, onDismiss = { state.dismissNotice(area) }, onCopy = copier) }
     }
 }

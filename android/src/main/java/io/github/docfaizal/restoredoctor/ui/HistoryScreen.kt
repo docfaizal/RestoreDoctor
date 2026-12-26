@@ -1,111 +1,164 @@
 package io.github.docfaizal.restoredoctor.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.docfaizal.restoredoctor.core.OpLog
+import io.github.docfaizal.restoredoctor.core.UndoEntry
+import io.github.docfaizal.restoredoctor.core.UndoKind
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+private val timeOfDay: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+
+private fun formatTime(epochMs: Long): String =
+    Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(timeOfDay)
+
+private fun kindLabel(kind: UndoKind): String = when (kind) {
+    UndoKind.RENAME -> "Renamed"
+    UndoKind.MTIME -> "Date changed"
+    UndoKind.CHOWN_MODE -> "Owner changed"
+}
 
 @Composable
-fun HistoryScreen(state: DoctorState) {
-    val context = LocalContext.current
+fun HistoryScreen(state: DoctorViewModel) {
+    val copier = rememberCopier { state.showToast("Copied") }
+    val entries = state.undoEntries
+    val log = state.activityLog
+    val historyNotice = state.notices[Area.HISTORY]
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Spacer(Modifier.height(4.dp)) }
+        item { BusyRow(state.task.takeIf { state.taskArea == Area.HISTORY }, onCancel = state::cancelTask) }
 
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalButton(
-                    onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("RestoreDoctor Summary", state.buildDiagnosticSummary()))
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Copy Summary")
+            RdCard(accent = noticeAccent(historyNotice)) {
+                CardHeader(
+                    chip = if (entries.isEmpty()) ChipKind.IDLE else ChipKind.INFO,
+                    chipText = if (entries.isEmpty()) "EMPTY" else "${entries.size} CHANGE(S)",
+                    title = "Repairs & Undo",
+                )
+                HelpText("Every change RestoreDoctor makes is listed here and can be undone.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = { copier(state.buildDiagnosticSummary()) },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Copy report") }
+                    OutlinedButton(
+                        onClick = state::clearHistory,
+                        enabled = entries.isNotEmpty(),
+                    ) { Text("Clear history") }
                 }
-                OutlinedButton(
-                    onClick = { state.clearHistory() },
-                    enabled = state.undoEntries.isNotEmpty(),
-                ) {
-                    Text("Clear Log")
+                historyNotice?.let {
+                    InlineNotice(it, onDismiss = { state.dismissNotice(Area.HISTORY) }, onCopy = copier)
                 }
             }
         }
 
-        if (state.undoEntries.isEmpty()) {
+        if (entries.isEmpty()) {
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("No repairs recorded yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Every .nomedia toggle, timestamp update, ownership fix, and quarantine is logged here so you can undo it.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                RdCard(tone = CardTone.MID) {
+                    HelpText("No repairs yet. Scan a folder on the Repair tab to begin.")
                 }
             }
         } else {
-            items(state.undoEntries, key = { it.id }) { entry ->
-                val time = Instant.ofEpochSecond(entry.timestampEpochSec).atZone(ZoneId.systemDefault()).format(fmt)
-                Card(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(entry.summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(
-                                "$time · ${entry.kind.name}${if (entry.usedRoot) " · root" else ""}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (entry.undone) {
-                            Text("Undone", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            OutlinedButton(onClick = { state.undoEntry(entry) }, enabled = !state.isBusy) {
-                                Text("Undo")
-                            }
-                        }
-                    }
-                }
+            items(entries, key = { it.id }) { entry ->
+                UndoRow(entry, state)
+                HorizontalDivider(thickness = 1.dp, color = RdPalette.Hairline)
             }
         }
 
-        item { Spacer(Modifier.height(16.dp)) }
+        item { ActivityLogCard(log, state, copier) }
+    }
+}
+
+@Composable
+private fun UndoRow(entry: UndoEntry, state: DoctorViewModel) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = entry.summary,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (entry.undone) RdPalette.TextSecondary else RdPalette.TextPrimary,
+            )
+            HelpText(
+                formatTime(entry.timestampEpochSec * 1000L) + " · " + kindLabel(entry.kind) +
+                    (if (entry.usedRoot) " · root" else ""),
+            )
+            TechText(entry.targetPath)
+        }
+        if (entry.undone) {
+            StatusChip(ChipKind.IDLE, "UNDONE")
+        } else {
+            OutlinedButton(onClick = { state.undoEntry(entry) }) { Text("Undo") }
+        }
+    }
+}
+
+@Composable
+private fun ActivityLogCard(log: List<OpLog.Entry>, state: DoctorViewModel, copier: (String) -> Unit) {
+    RdCard {
+        CardHeader(
+            chip = if (log.isEmpty()) ChipKind.IDLE else ChipKind.INFO,
+            chipText = if (log.isEmpty()) "EMPTY" else "${log.size} EVENT(S)",
+            title = "Activity log",
+        )
+        HelpText("What RestoreDoctor did, with exit codes and error text. This is the first place to look when something fails.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(
+                onClick = { copier(OpLog.render()) },
+                enabled = log.isNotEmpty(),
+                modifier = Modifier.weight(1f),
+            ) { Text("Copy log") }
+            OutlinedButton(
+                onClick = state::clearActivityLog,
+                enabled = log.isNotEmpty(),
+            ) { Text("Clear log") }
+        }
+        if (log.isEmpty()) {
+            HelpText("Nothing recorded yet.")
+        } else {
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    log.take(150).forEach { entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "${formatTime(entry.atMs)} · ${entry.tag}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = RdPalette.Info,
+                            )
+                            TechText(entry.message)
+                        }
+                    }
+                    if (log.size > 150) HelpText("Showing the latest 150 of ${log.size} events. Copy log for everything.")
+                }
+            }
+        }
     }
 }

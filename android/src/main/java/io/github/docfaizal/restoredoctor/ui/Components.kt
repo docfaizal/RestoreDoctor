@@ -1,5 +1,8 @@
 package io.github.docfaizal.restoredoctor.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,10 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.docfaizal.restoredoctor.engines.PowerToolResult
 
 /** Tonal level of a card background. */
 enum class CardTone(val container: Color) {
@@ -260,4 +267,85 @@ fun BusyRow(task: TaskState?, modifier: Modifier = Modifier, onCancel: (() -> Un
             )
         }
     }
+}
+
+/** Label on the left, value on the right. */
+@Composable
+fun StatRow(label: String, value: String, warn: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = RdPalette.TextSecondary,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (warn) RdPalette.Warn else RdPalette.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+/** Monospace text for paths, commands and other technical detail. */
+@Composable
+fun TechText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodySmall,
+        fontFamily = FontFamily.Monospace,
+        color = RdPalette.TextSecondary,
+    )
+}
+
+/** Shows a power tool's outcome: summary, then each finding with its technical detail. */
+@Composable
+fun ToolResultBlock(result: PowerToolResult, modifier: Modifier = Modifier) {
+    SelectionContainer {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = result.summary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = RdPalette.TextPrimary,
+            )
+            result.items.forEach { issue ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = issue.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = RdPalette.TextPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (issue.detail.isNotBlank() && issue.detail != issue.title) TechText(issue.detail)
+                }
+            }
+        }
+    }
+}
+
+fun copyText(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("RestoreDoctor", text))
+}
+
+/** Returns a function that copies text to the clipboard and then calls [onCopied]. */
+@Composable
+fun rememberCopier(onCopied: () -> Unit = {}): (String) -> Unit {
+    val context = LocalContext.current
+    return remember(context) {
+        { text ->
+            copyText(context, text)
+            onCopied()
+        }
+    }
+}
+
+/** Border colour that echoes the severity of the message shown on a card. */
+fun noticeAccent(notice: Notice?): Color? = when (notice?.level) {
+    NoticeLevel.ERROR -> RdPalette.Error
+    NoticeLevel.WARN -> RdPalette.Warn
+    else -> null
 }

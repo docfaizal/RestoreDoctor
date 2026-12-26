@@ -64,10 +64,10 @@ object RootBridge {
     private const val TAG = "Root"
 
     /** Ordinary commands must finish within this many seconds. */
-    const val SHORT_TIMEOUT_SEC = 25
+    const val SHORT_TIMEOUT_SEC = 25L
 
     /** Minute-long jobs (ART optimization, big recursive repairs) get their own shell with this limit. */
-    const val LONG_TIMEOUT_SEC = 900
+    const val LONG_TIMEOUT_SEC = 900L
 
     /** libsu's code for a job that never ran or was cut off. */
     const val EXIT_NOT_EXECUTED = -1

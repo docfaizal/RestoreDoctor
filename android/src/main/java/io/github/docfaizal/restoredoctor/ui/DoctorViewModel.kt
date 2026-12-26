@@ -216,7 +216,7 @@ class DoctorViewModel(application: Application) : AndroidViewModel(application) 
                 it.message ?: "Enter a safe relative path such as DCIM/Camera.",
             )
         }
-        when {
+        return when {
             !hasAllFilesAccess -> FolderCheck(
                 resolved, false, NoticeLevel.WARN, "All Files Access is off",
                 "RestoreDoctor cannot read shared storage until you allow it. Tap \"Allow storage\" at the top.",
@@ -614,7 +614,7 @@ class DoctorViewModel(application: Application) : AndroidViewModel(application) 
     fun buildDiagnosticSummary(): String = buildString {
         appendLine("RestoreDoctor $appVersion · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}")
         appendLine("Root: ${rootStatus.label} · ${rootStatus.detail}")
-        appendLine("All files access: $hasAllFilesAccess · Folder: $displayFolder() (${folderCheck.title.ifBlank { "OK" }})")
+        appendLine("All files access: $hasAllFilesAccess · Folder: ${displayFolder()} (${folderCheck.title.ifBlank { "OK" }})")
         mediaReport?.let {
             appendLine(
                 "Media index: disk=${it.diskMediaCount} indexed=${it.indexedCount} missing=${it.missingFromIndex.size} " +

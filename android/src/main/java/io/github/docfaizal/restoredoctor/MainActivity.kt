@@ -44,7 +44,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,8 +64,8 @@ class MainActivity : ComponentActivity() {
         // The app is always AMOLED black, so the system bars are transparent with light icons
         // even when the phone itself is in light mode.
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.Transparent),
-            navigationBarStyle = SystemBarStyle.dark(Color.Transparent),
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         setContent {
             RestoreDoctorTheme {

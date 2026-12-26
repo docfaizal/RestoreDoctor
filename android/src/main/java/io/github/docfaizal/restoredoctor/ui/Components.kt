@@ -164,13 +164,14 @@ fun HelpText(text: String, modifier: Modifier = Modifier) {
 /**
  * Persistent inline feedback. Unlike a snackbar it stays on its card until dismissed,
  * shows the real technical reason in monospace, and can be copied.
+ * [onCopy] receives the full text of the notice.
  */
 @Composable
 fun InlineNotice(
     notice: Notice,
     modifier: Modifier = Modifier,
     onDismiss: (() -> Unit)? = null,
-    onCopy: (() -> Unit)? = null,
+    onCopy: ((String) -> Unit)? = null,
 ) {
     val color = notice.level.color
     val shape = MaterialTheme.shapes.small
@@ -206,7 +207,7 @@ fun InlineNotice(
                 )
                 if (onCopy != null && notice.detail.isNotBlank()) {
                     TextButton(
-                        onClick = onCopy,
+                        onClick = { onCopy(notice.title + "\n" + notice.detail) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) { Text("Copy") }
                 }

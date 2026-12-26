@@ -118,10 +118,7 @@ jobs:
           else
             variant=Debug
           fi
-          extra_args=()
-          if [[ ! -f gradle.lockfile ]]; then
-            extra_args+=(--write-locks)
-          fi
+          extra_args=(--write-locks)
           chmod +x ./gradlew
           log="$RUNNER_TEMP/gradle-attempt.log"
           for attempt in 1 2; do

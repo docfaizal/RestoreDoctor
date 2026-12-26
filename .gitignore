@@ -1,0 +1,26 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+local.properties
+*.jks
+*.keystore
+*.pem
+*.p12
+*.log
+
+# Android and editors
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+*.apk
+*.aab
+Thumbs.db
+.DS_Store
+
+# Local cloud build downloads, Rust output, and Repomix bundles
+/Artifacts/
+/desktop/native/target/
+repomix-output*
